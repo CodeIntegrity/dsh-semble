@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.1 (2026-11-27)
+
+- Track upstream `semble` 0.7.4 (PyPI, 2026-11-26) without pinning it:
+  - Re-verify `search`/`find-related` CLI flags and `--format json` output shape
+    remain unchanged.
+  - Update default embedding model references from `minishlab/potion-code-16M-v2`
+    to `minishlab/blink-code-16M-int8` across `cordis.patch.yml`, both READMEs,
+    and `docs/upgrade-plan.md`, and document cache invalidation / offline
+    `SEMBLE_MODEL_NAME` fallback in troubleshooting.
+  - Document the `.sembleignore` workaround for nested git worktrees excluded
+    only via `.git/info/exclude` (pending upstream PR #330).
+
 ## 3.2.0 (2026-11-16)
 
 - Align CI and publishing with `engines.node >=24.9`; the publish job now runs

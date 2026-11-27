@@ -75,7 +75,7 @@ A typical exchange:
 
 Semble splits every file into code-aware chunks with tree-sitter, then retrieves against two
 complementary signals: static **Model2Vec** embeddings (the code-specialized
-`potion-code-16M-v2` model) for semantic similarity, and **BM25** for lexical matches on identifiers
+`blink-code-16M-int8` model) for semantic similarity, and **BM25** for lexical matches on identifiers
 and API names. The two result lists are fused with **Reciprocal Rank Fusion** (RRF), then re-ranked
 by code-aware signals: a chunk that *defines* the queried symbol outranks one that merely mentions
 it, query words matching identifier stems inside a chunk earn extra weight (`parse config →
@@ -87,7 +87,7 @@ entirely on CPU. Indexes are cached to disk on first use and refreshed increment
 `https://` repositories are cloned on demand into the same cache.
 
 **Before first use.** The plugin runs on `uvx`, which must be on PATH, and the first call is
-online: it installs `semble[mcp]` from PyPI and downloads the `potion-code-16M-v2` model from
+online: it installs `semble[mcp]` from PyPI and downloads the `blink-code-16M-int8` model from
 huggingface.co. Indexing and queries run locally once that is done; if your network cannot reach
 huggingface.co, point `HF_ENDPOINT` at a mirror.
 
@@ -121,7 +121,7 @@ for exactly-relevant code — treat them as a relative ordering, not an absolute
 dsh-semble
 ```
 
-Pin a version with `dsh-semble@3.2.0`. The settings page is the only supported route for the
+Pin a version with `dsh-semble@3.2.1`. The settings page is the only supported route for the
 `desktop` profile — the CLI refuses it because the Electron app owns that profile's `node_modules`
 and lockfile.
 
@@ -199,7 +199,7 @@ same runner, so a report and a search see the same `SEMBLE_*` values.
 | --- | --- | --- |
 | `SEMBLE_INDEX_WORKERS` | `4` | worker processes that chunk a repository during the first index; `0` chunks in-process. Raise it on a many-core machine, lower it to stop a background search from saturating the CPU |
 | `SEMBLE_MCP_IDLE_TIMEOUT` | `0` (never) | seconds an idle repository index stays in the in-memory cache of the MCP server mode; the CLI exits per call, so the variable has no effect on it |
-| `SEMBLE_MODEL_NAME` | `minishlab/potion-code-16M-v2` | alternative Model2Vec embedding model, as a local path or a Hugging Face repository |
+| `SEMBLE_MODEL_NAME` | `minishlab/blink-code-16M-int8` | alternative Model2Vec embedding model, as a local path or a Hugging Face repository |
 | `SEMBLE_MAX_FILE_BYTES` | `1000000` | files above this size are skipped; raise it for generated code worth indexing |
 | `SEMBLE_CLONE_TIMEOUT` | `60` | seconds allowed for cloning an `https://` repository |
 | `HF_ENDPOINT` | `https://huggingface.co` | mirror used for the one-time model download |
@@ -226,6 +226,8 @@ test/fixtures/
 
 A pattern that only ever needs one repository should stay in that repository's `.sembleignore`; keep
 the plugin settings free of per-repository rules.
+
+> **Note (nested worktrees):** Upstream `semble` 0.7.4 does not yet read `.git/info/exclude` (tracked in upstream PR #330). If a nested git worktree lives inside the main checkout and is only excluded via `.git/info/exclude`, add it to `.sembleignore` so main-repo searches do not return duplicate hits.
 
 ### Several repositories
 
@@ -319,11 +321,11 @@ the CLI surface would need an edit here.
 Re-run the install with a newer version, or press 更新 in settings:
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.0
+dsh plugin --profile web add dsh-semble@3.2.1
 ```
 
 Source installs re-run with the new ref, e.g.
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.0`.
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.1`.
 
 ## Compatibility
 
@@ -392,6 +394,12 @@ an issue stops the row from loading, so a settings typo appears as a failed plug
 a quiet fallback to a default. No breaking API changes: the two tools, the `/semble` allow-list and
 the entry signature are unchanged, and omitted new settings keep their defaults.
 
+**3.2.0 → 3.2.1**: docs, skill, and metadata alignment for upstream `semble` 0.7.4 (still unpinned):
+updates the documented default embedding model to `minishlab/blink-code-16M-int8`, documents the
+one-time cache invalidation / offline `SEMBLE_MODEL_NAME` fallback, and notes the `.sembleignore`
+workaround for nested worktrees excluded only via `.git/info/exclude`. No runtime code or API
+changes.
+
 ## Uninstall
 
 **Settings → Plugins → 卸载**, or:
@@ -414,6 +422,7 @@ The cached index and the HuggingFace model stay on disk and are reused after a r
 | Tools work, row reads 未加载 | `cordis.patch.yml` lost the anchor row | reinstall this version or newer |
 | `semble_search` / `semble_find_related` never appear | the plugin is not loaded (missing anchor row), or the host has no tool registry | reinstall, restart DSH; type `/semble version` as a self-check |
 | First search takes minutes | one-time model download | wait, or set `HF_ENDPOINT` |
+| Upgrade rebuilds indexes / fails offline after `0.7.4` | upstream `semble` 0.7.4 switched the default model from `potion-code-16M-v2` to `blink-code-16M-int8`, invalidating prior index caches | allow one online download + index rebuild, or set `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` in plugin `env` to reuse the cached model |
 | Search fails with "did not finish within …" | index build + model download outran `toolTimeoutMs` | raise `toolTimeoutMs` in the plugin settings, or warm the cache once with a CLI search |
 | Search fails with "The Semble CLI could not be started" | `uvx` is not on the host's PATH | install uv, restart DSH; on Windows with only a `.cmd` shim, set `command` to `uvx.exe` |
 | Search looks stale after a large refactor | the disk index reuses files it believes unchanged | `uvx --from "semble[mcp]" semble clear index`, then search again |

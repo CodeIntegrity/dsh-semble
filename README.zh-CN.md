@@ -70,7 +70,7 @@
 ### 实现原理
 
 Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时叠加两套互补信号：静态 Model2Vec
-嵌入（代码专用模型 `potion-code-16M-v2`）负责语义相似度，BM25 负责标识符与 API 名的词法命中；
+嵌入（代码专用模型 `blink-code-16M-int8`）负责语义相似度，BM25 负责标识符与 API 名的词法命中；
 两份结果用 Reciprocal Rank Fusion（RRF）融合，再按代码感知的规则重排——定义了查询符号的分块排在
 只提到它的前面，查询词在分块内以标识符词干出现（`parse config` → `parseConfig` /
 `config_parser`）会被加分，同一文件多个分块命中会提升整个文件，而测试文件、示例与兼容垫片被降权，
@@ -79,7 +79,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 增量刷新；`https://` 仓库按需 clone 进同一份缓存。
 
 **开始前须知。** 本插件运行时依赖 PATH 上的 `uvx`；首次调用需要联网——它会从 PyPI 安装
-`semble[mcp]`，再从 huggingface.co 下载 `potion-code-16M-v2` 模型，之后索引与查询都在本地完成。
+`semble[mcp]`，再从 huggingface.co 下载 `blink-code-16M-int8` 模型，之后索引与查询都在本地完成。
 无法访问 huggingface.co 的内网环境，请先把 `HF_ENDPOINT` 指向可用的镜像站。
 
 ## 工具怎么用
@@ -109,7 +109,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 dsh-semble
 ```
 
-钉住版本写 `dsh-semble@3.2.0`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
+钉住版本写 `dsh-semble@3.2.1`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
 因为这个 profile 的 `node_modules` 与 lockfile 由 Electron 应用独占。
 
 ### 命令行
@@ -183,7 +183,7 @@ Semble 从**运行它的进程**的环境变量读配置。把覆盖值写在插
 | --- | --- | --- |
 | `SEMBLE_INDEX_WORKERS` | `4` | 首次建索引时切块用的工作进程数；`0` 表示在主进程里做。多核机器可调大，不想让后台检索吃满 CPU 就调小 |
 | `SEMBLE_MCP_IDLE_TIMEOUT` | `0`（永不过期） | MCP server 模式下空闲索引在内存缓存里保留多少秒；CLI 每调用即退出，此变量对它无效 |
-| `SEMBLE_MODEL_NAME` | `minishlab/potion-code-16M-v2` | 换一个 Model2Vec 嵌入模型：本地路径或 Hugging Face 仓库 |
+| `SEMBLE_MODEL_NAME` | `minishlab/blink-code-16M-int8` | 换一个 Model2Vec 嵌入模型：本地路径或 Hugging Face 仓库 |
 | `SEMBLE_MAX_FILE_BYTES` | `1000000` | 超过这个大小的文件跳过；生成代码也想进索引就调大 |
 | `SEMBLE_CLONE_TIMEOUT` | `60` | clone `https://` 仓库的超时秒数 |
 | `HF_ENDPOINT` | `https://huggingface.co` | 一次性模型下载走的镜像 |
@@ -206,6 +206,8 @@ test/fixtures/
 ```
 
 只对某一个仓库成立的规则就留在那个仓库的 `.sembleignore` 里，别塞进插件设置。
+
+> **注意（嵌套 worktree）：** 上游 `semble` 0.7.4 尚未读取 `.git/info/exclude`（上游 PR #330 跟进中）。如果主仓库目录内存在嵌套 git worktree 且仅通过 `.git/info/exclude` 忽略，请同时写入 `.sembleignore`，避免主仓检索命中副本。
 
 ### 检索多个仓库
 
@@ -287,11 +289,11 @@ Semble 本体**不做 vendored 内嵌**。插件只声明如何从 PyPI 拉起�
 用更新的版本重跑安装，或在设置页点「更新」：
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.0
+dsh plugin --profile web add dsh-semble@3.2.1
 ```
 
 源码安装则换 ref 重跑，例如
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.0`。
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.1`。
 
 ## 兼容性
 
@@ -352,6 +354,10 @@ SIGKILL，Windows 仍只杀直系子进程）。skill 与两个工具的说明�
 不再静默放行；issue 会让该行拒绝加载，所以设置里的笔误表现为插件行失败，而不是悄悄退回默认值。
 无破坏性 API 变化：两个工具、`/semble` 白名单与入口签名都不变，省略的新设置保持默认值。
 
+**3.2.0 → 3.2.1**：面向同步上游 `semble` 0.7.4（仍不 pin）的文档、skill 与注释对齐：默认嵌入模型
+更新为 `minishlab/blink-code-16M-int8`，补充旧索引缓存失配 / 离线 `SEMBLE_MODEL_NAME` 回退说明，
+以及仅通过 `.git/info/exclude` 忽略的嵌套 worktree 需写入 `.sembleignore` 的提醒。无运行时代码或 API 变化。
+
 ## 卸载
 
 **设置 → 插件 → 卸载**，或：
@@ -373,6 +379,7 @@ dsh plugin --profile web remove dsh-semble
 | 工具能用但显示「未加载」 | `cordis.patch.yml` 缺了锚点行 | 重装本版本或更新版本 |
 | `semble_search` / `semble_find_related` 一直不出现 | 插件没加载（缺锚点行），或宿主没有工具注册表 | 重装后重启 DSH；输入 `/semble version` 自检 |
 | 首次检索卡几分钟 | 模型一次性下载 | 等待，或设 `HF_ENDPOINT` |
+| 升级到 `0.7.4` 后重新建索引 / 离线失败 | 上游 `semble` 0.7.4 将默认模型从 `potion-code-16M-v2` 切为 `blink-code-16M-int8`，旧索引缓存失配 | 联网完成一次新模型下载与索引重建；若处于离线环境且只缓存过旧模型，在插件 `env` 里设 `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` |
 | 检索报「did not finish within …」超时 | 建索引 + 下载模型超过了 `toolTimeoutMs` | 调大插件设置里的 `toolTimeoutMs`，或先用 CLI 检索热身 |
 | 检索报「The Semble CLI could not be started」 | 宿主 PATH 上没有 `uvx` | 装 uv，重启 DSH；Windows 上只有 `.cmd` 包装时把 `command` 改成 `uvx.exe` |
 | 大改之后检索结果偏旧 | 磁盘索引复用了「自认为没变」的文件 | `uvx --from "semble[mcp]" semble clear index` 后再检索 |

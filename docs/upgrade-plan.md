@@ -91,5 +91,9 @@ CI 已跑三平台，但测试里的子进程是 `process.execPath` 替身，`uv
 
 - 上游复核（2026-11-11）：`semble` 0.7.3，`search`/`find-related` 的 JSON 结构与 CLI 标志无破坏性
   变更；3.0.5 起本包解析其顶层 `repos` 映射并在输出里列出 `Sources:`。
+- 上游复核（2026-11-27）：`semble` 0.7.4，`search`/`find-related` 的 CLI 标志与 `--format json`
+  结构仍保持兼容；默认嵌入模型由 `minishlab/potion-code-16M-v2` 切至 `minishlab/blink-code-16M-int8`
+  （约 16.1 MB，旧磁盘缓存会失配并触发一次性模型下载与索引重建；离线环境可通过 `SEMBLE_MODEL_NAME`
+  回退）。上游 `.git/info/exclude` 支持（PR #330）尚未合入，文档已补充 `.sembleignore` 提醒。
 - 发布：`npm version minor` → `git push origin main --follow-tags`；`publish.yml` 校验 tag 与
   `package.json` 一致、测试、幂等检查、`npm publish --provenance`。

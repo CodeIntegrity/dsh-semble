@@ -57,7 +57,7 @@
         # afford uvx setup, index locks and embedding-model RAM together.
         # maxConcurrent: 2
         # No `env` defaults on purpose: the embedding model
-        # (minishlab/potion-code-16M-v2) is fetched from huggingface.co unless the
+        # (minishlab/blink-code-16M-int8) is fetched from huggingface.co unless the
         # operator asks otherwise. On networks where huggingface.co is unreachable,
         # add the following in the plugin settings rather than here:
         #
