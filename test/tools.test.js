@@ -20,7 +20,7 @@ import {
 } from '../lib/tools.js'
 import { DEFAULT_MAX_CONCURRENT, SEMBLE_UVX_PREFIX } from '../lib/cli.js'
 
-/** One hit exactly as `semble search --format json` reported it on 0.7.0, re-verified against 0.7.4. */
+/** One hit exactly as `semble search --format json` reported it on 0.7.0, re-verified against 0.8.0. */
 const CLI_SHAPE = {
   query: 'register tool definitions',
   results: [
@@ -191,6 +191,15 @@ test('parseSearchOutput rejects non-JSON and result-less payloads', () => {
   assert.throws(() => parseSearchOutput('Traceback (most recent call last): ...'), /not JSON/)
   assert.throws(() => parseSearchOutput('{"query": "x"}'), /"results"/)
   assert.throws(() => parseSearchOutput('[1, 2, 3]'), /"results"/)
+  assert.throws(() => parseSearchOutput('{"error": "Index corrupted"}'), /"results"/)
+})
+
+test('parseSearchOutput treats upstream empty-result error payloads as zero hits', () => {
+  assert.deepEqual(parseSearchOutput(JSON.stringify({ error: 'No results found.' })), [])
+  assert.deepEqual(
+    parseSearchOutput(JSON.stringify({ error: 'No related chunks found for lib/index.js:10.' })),
+    [],
+  )
 })
 
 test('parseSearchPayload keeps the multi-repo label map and drops non-string sources', () => {
@@ -364,4 +373,19 @@ test('find-related also reuses the remembered repository', async () => {
   await findRelated.execute({ path: 'a.ts', line: 1, repo: 'D:\\work\\repo' })
   const text = await findRelated.execute({ path: 'b.ts', line: 2 })
   assert.match(text, /in D:\\work\\repo:/)
+})
+
+test('execute renders empty-result guidance and remembers repo on upstream no-hits JSON', async () => {
+  const [search] = standInTools('console.log(JSON.stringify({ error: "No results found." }))')
+  const first = await search.execute({ query: 'zzz-nothing', repo: 'D:\\work\\repo' })
+  assert.match(first, /^No hits for "zzz-nothing" in D:\\work\\repo\./)
+  assert.match(first, /content \["all"\]/)
+  const second = await search.execute({ query: 'retry' })
+  assert.match(second, /^No hits for "retry" in D:\\work\\repo\./)
+
+  const [, findRelated] = standInTools(
+    'console.log(JSON.stringify({ error: "No related chunks found for lib/index.js:10." }))',
+  )
+  const related = await findRelated.execute({ path: 'lib/index.js', line: 10, repo: 'D:\\work\\repo' })
+  assert.match(related, /^No hits for "related to lib\/index\.js:10" in D:\\work\\repo\./)
 })

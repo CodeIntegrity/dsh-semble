@@ -109,7 +109,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 dsh-semble
 ```
 
-钉住版本写 `dsh-semble@3.2.1`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
+钉住版本写 `dsh-semble@3.2.2`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
 因为这个 profile 的 `node_modules` 与 lockfile 由 Electron 应用独占。
 
 ### 命令行
@@ -207,7 +207,7 @@ test/fixtures/
 
 只对某一个仓库成立的规则就留在那个仓库的 `.sembleignore` 里，别塞进插件设置。
 
-> **注意（嵌套 worktree）：** 上游 `semble` 0.7.4 尚未读取 `.git/info/exclude`（上游 PR #330 跟进中）。如果主仓库目录内存在嵌套 git worktree 且仅通过 `.git/info/exclude` 忽略，请同时写入 `.sembleignore`，避免主仓检索命中副本。
+> **注意（嵌套 worktree）：** 上游 `semble` 0.8.0+ 已支持读取检索根目录的 `.git/info/exclude`（PR #330）。若仍命中仅通过 `.git/info/exclude` 忽略的嵌套 worktree 副本，可执行 `uv cache clean` 刷新旧版 `uvx` 缓存，或在 `.sembleignore` 中显式排除（直接检索子目录时同样需要）。
 
 ### 检索多个仓库
 
@@ -289,11 +289,11 @@ Semble 本体**不做 vendored 内嵌**。插件只声明如何从 PyPI 拉起�
 用更新的版本重跑安装，或在设置页点「更新」：
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.1
+dsh plugin --profile web add dsh-semble@3.2.2
 ```
 
 源码安装则换 ref 重跑，例如
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.1`。
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.2`。
 
 ## 兼容性
 
@@ -357,6 +357,10 @@ SIGKILL，Windows 仍只杀直系子进程）。skill 与两个工具的说明�
 **3.2.0 → 3.2.1**：面向同步上游 `semble` 0.7.4（仍不 pin）的文档、skill 与注释对齐：默认嵌入模型
 更新为 `minishlab/blink-code-16M-int8`，补充旧索引缓存失配 / 离线 `SEMBLE_MODEL_NAME` 回退说明，
 以及仅通过 `.git/info/exclude` 忽略的嵌套 worktree 需写入 `.sembleignore` 的提醒。无运行时代码或 API 变化。
+
+**3.2.1 → 3.2.2**：将上游 `semble` 零命中返回的 JSON（`{"error": "No results found."}` /
+`{"error": "No related chunks found ..."}`）解析为空结果列表，使工具正确渲染空结果引导文案并记住单仓库；
+同时将文档与内置 skill 对齐到上游 `semble` 0.8.0（PR #330 已支持读取检索根目录 `.git/info/exclude`）。无破坏性 API 变化。
 
 ## 卸载
 

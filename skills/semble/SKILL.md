@@ -44,9 +44,9 @@ Controls, all on both tools unless noted:
 - `repo` — **required on the first call** unless the plugin's `defaultRepo` setting is set. Use the
   absolute path of the repository, or an `https://` URL of a git remote. In a session this is
   normally the session working directory (for a git worktree or sub-agent worktree, pass that
-  worktree's path rather than the main checkout; note that nested worktrees inside the main checkout
-  excluded only via `.git/info/exclude` still need `.sembleignore` until upstream PR #330 lands),
-  written the way the host writes paths
+  worktree's path rather than the main checkout; `semble` 0.8.0+ reads `.git/info/exclude` at the
+  search root, so add `.sembleignore` only when running an older cached version or searching a
+  subdirectory directly), written the way the host writes paths
   (`D:\work\repo` on Windows, `/home/me/repo` on macOS/Linux). Pass a list to search several
   repositories at once; hit paths are then prefixed per repository and the output ends its header
   with `Sources: <label> → <path>`. For a git URL the label only names the temporary clone, so read

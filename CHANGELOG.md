@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.2.2 (2026-12-03)
+
+- Handle upstream `semble` zero-hit JSON payloads (`{"error": "No results found."}`
+  and `{"error": "No related chunks found for <file>:<line>."}`) in
+  `parseSearchPayload` so `renderHits` shows empty-result guidance and
+  single-repository memory still updates instead of throwing.
+- Track upstream `semble` 0.8.0 (PyPI, 2026-11-28) without pinning it:
+  - Re-verify `search`/`find-related` CLI flags, `--format json` output shape,
+    default embedding model (`minishlab/blink-code-16M-int8`), and cache format
+    version (`2`) remain compatible.
+  - Update `SKILL.md`, both READMEs, and `docs/upgrade-plan.md` to reflect that
+    `semble` 0.8.0+ reads `.git/info/exclude` at the search root (PR #330),
+    keeping `.sembleignore` guidance for older `uvx` caches and subdirectory
+    searches.
+
 ## 3.2.1 (2026-11-27)
 
 - Track upstream `semble` 0.7.4 (PyPI, 2026-11-26) without pinning it:

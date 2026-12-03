@@ -95,5 +95,10 @@ CI 已跑三平台，但测试里的子进程是 `process.execPath` 替身，`uv
   结构仍保持兼容；默认嵌入模型由 `minishlab/potion-code-16M-v2` 切至 `minishlab/blink-code-16M-int8`
   （约 16.1 MB，旧磁盘缓存会失配并触发一次性模型下载与索引重建；离线环境可通过 `SEMBLE_MODEL_NAME`
   回退）。上游 `.git/info/exclude` 支持（PR #330）尚未合入，文档已补充 `.sembleignore` 提醒。
+- 上游复核（2026-12-03）：`semble` 0.8.0，`search`/`find-related` 的 CLI 标志、`--format json` 结构、
+  默认模型（`minishlab/blink-code-16M-int8`）与 `CACHE_FORMAT_VERSION = 2` 均保持兼容；PR #330
+  已合入（支持读取检索根目录 `.git/info/exclude`），PR #335 将 `model2vec` 升至 `0.11.0`（Rust
+  后端 `model2vec-rs` 加速索引与查询）。同时修复本包 `parseSearchPayload` 未识别上游零命中载荷
+  （`{"error": "No results found."}` / `{"error": "No related chunks found ..."}`）的问题。
 - 发布：`npm version minor` → `git push origin main --follow-tags`；`publish.yml` 校验 tag 与
   `package.json` 一致、测试、幂等检查、`npm publish --provenance`。

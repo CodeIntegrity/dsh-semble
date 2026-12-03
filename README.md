@@ -121,7 +121,7 @@ for exactly-relevant code — treat them as a relative ordering, not an absolute
 dsh-semble
 ```
 
-Pin a version with `dsh-semble@3.2.1`. The settings page is the only supported route for the
+Pin a version with `dsh-semble@3.2.2`. The settings page is the only supported route for the
 `desktop` profile — the CLI refuses it because the Electron app owns that profile's `node_modules`
 and lockfile.
 
@@ -227,7 +227,7 @@ test/fixtures/
 A pattern that only ever needs one repository should stay in that repository's `.sembleignore`; keep
 the plugin settings free of per-repository rules.
 
-> **Note (nested worktrees):** Upstream `semble` 0.7.4 does not yet read `.git/info/exclude` (tracked in upstream PR #330). If a nested git worktree lives inside the main checkout and is only excluded via `.git/info/exclude`, add it to `.sembleignore` so main-repo searches do not return duplicate hits.
+> **Note (nested worktrees):** Upstream `semble` 0.8.0+ reads `.git/info/exclude` at the search root (PR #330). If you still see duplicate hits from a nested worktree excluded via `.git/info/exclude`, run `uv cache clean` to refresh an older `uvx` install or add the worktree path to `.sembleignore` (also needed when searching a subdirectory directly).
 
 ### Several repositories
 
@@ -321,11 +321,11 @@ the CLI surface would need an edit here.
 Re-run the install with a newer version, or press 更新 in settings:
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.1
+dsh plugin --profile web add dsh-semble@3.2.2
 ```
 
 Source installs re-run with the new ref, e.g.
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.1`.
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.2`.
 
 ## Compatibility
 
@@ -399,6 +399,11 @@ updates the documented default embedding model to `minishlab/blink-code-16M-int8
 one-time cache invalidation / offline `SEMBLE_MODEL_NAME` fallback, and notes the `.sembleignore`
 workaround for nested worktrees excluded only via `.git/info/exclude`. No runtime code or API
 changes.
+
+**3.2.1 → 3.2.2**: parses upstream `semble` zero-hit JSON (`{"error": "No results found."}` /
+`{"error": "No related chunks found ..."}`) as an empty hit list so tools render the guidance
+message and remember the searched repository; aligns docs and the bundled skill with upstream
+`semble` 0.8.0 (PR #330 `.git/info/exclude` support). No breaking API changes.
 
 ## Uninstall
 
