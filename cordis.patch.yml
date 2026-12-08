@@ -56,10 +56,11 @@
         # Cap simultaneous CLI children; raise it only if the machine can
         # afford uvx setup, index locks and embedding-model RAM together.
         # maxConcurrent: 2
-        # No `env` defaults on purpose: the embedding model
-        # (minishlab/blink-code-16M-int8) is fetched from huggingface.co unless the
-        # operator asks otherwise. On networks where huggingface.co is unreachable,
-        # add the following in the plugin settings rather than here:
+        # No `env` defaults on purpose: the dense embedding model
+        # (minishlab/blink-code-16M-int8) and sparse model (minishlab/shimmer)
+        # are fetched from huggingface.co unless the operator asks otherwise. On
+        # networks where huggingface.co is unreachable, add the following in the
+        # plugin settings rather than here:
         #
         #   HF_ENDPOINT: https://hf-mirror.com
         #

@@ -75,21 +75,22 @@ A typical exchange:
 
 Semble splits every file into code-aware chunks with tree-sitter, then retrieves against two
 complementary signals: static **Model2Vec** embeddings (the code-specialized
-`blink-code-16M-int8` model) for semantic similarity, and **BM25** for lexical matches on identifiers
-and API names. The two result lists are fused with **Reciprocal Rank Fusion** (RRF), then re-ranked
-by code-aware signals: a chunk that *defines* the queried symbol outranks one that merely mentions
-it, query words matching identifier stems inside a chunk earn extra weight (`parse config →
-parseConfig / config_parser`), several hits from the same file promote the file as a whole, and
-test files, examples and compat shims are demoted so the canonical implementation surfaces first.
-The embedding model is static — no transformer forward pass at query time — so (per the same upstream
-benchmarks) indexing a typical repo takes under a second and every query lands in milliseconds,
-entirely on CPU. Indexes are cached to disk on first use and refreshed incrementally as files change;
-`https://` repositories are cloned on demand into the same cache.
+`blink-code-16M-int8` model) for semantic similarity, and the learned **Shimmer** sparse model
+(`minishlab/shimmer`) for lexical matches on identifiers and API names. The two result lists are
+fused with **Reciprocal Rank Fusion** (RRF), then re-ranked by code-aware signals: a chunk that
+*defines* the queried symbol outranks one that merely mentions it, query words matching identifier
+stems inside a chunk earn extra weight (`parse config → parseConfig / config_parser`), several hits
+from the same file promote the file as a whole, and test files, examples and compat shims are
+demoted so the canonical implementation surfaces first. Both models are static — no transformer
+forward pass at query time — so (per the same upstream benchmarks) indexing a typical repo takes
+under a second and every query lands in milliseconds, entirely on CPU. Indexes are cached to disk
+on first use and refreshed incrementally as files change; `https://` repositories are cloned on
+demand into the same cache.
 
 **Before first use.** The plugin runs on `uvx`, which must be on PATH, and the first call is
-online: it installs `semble[mcp]` from PyPI and downloads the `blink-code-16M-int8` model from
-huggingface.co. Indexing and queries run locally once that is done; if your network cannot reach
-huggingface.co, point `HF_ENDPOINT` at a mirror.
+online: it installs `semble[mcp]` from PyPI and downloads `minishlab/blink-code-16M-int8` and
+`minishlab/shimmer` from huggingface.co. Indexing and queries run locally once that is done; if your
+network cannot reach huggingface.co, point `HF_ENDPOINT` at a mirror.
 
 ## Using the tools
 
@@ -121,7 +122,7 @@ for exactly-relevant code — treat them as a relative ordering, not an absolute
 dsh-semble
 ```
 
-Pin a version with `dsh-semble@3.2.2`. The settings page is the only supported route for the
+Pin a version with `dsh-semble@3.2.3`. The settings page is the only supported route for the
 `desktop` profile — the CLI refuses it because the Electron app owns that profile's `node_modules`
 and lockfile.
 
@@ -200,6 +201,7 @@ same runner, so a report and a search see the same `SEMBLE_*` values.
 | `SEMBLE_INDEX_WORKERS` | `4` | worker processes that chunk a repository during the first index; `0` chunks in-process. Raise it on a many-core machine, lower it to stop a background search from saturating the CPU |
 | `SEMBLE_MCP_IDLE_TIMEOUT` | `0` (never) | seconds an idle repository index stays in the in-memory cache of the MCP server mode; the CLI exits per call, so the variable has no effect on it |
 | `SEMBLE_MODEL_NAME` | `minishlab/blink-code-16M-int8` | alternative Model2Vec embedding model, as a local path or a Hugging Face repository |
+| `SEMBLE_SPARSE_MODEL_NAME` | `minishlab/shimmer` | alternative Shimmer sparse retrieval model, as a local path or a Hugging Face repository |
 | `SEMBLE_MAX_FILE_BYTES` | `1000000` | files above this size are skipped; raise it for generated code worth indexing |
 | `SEMBLE_CLONE_TIMEOUT` | `60` | seconds allowed for cloning an `https://` repository |
 | `HF_ENDPOINT` | `https://huggingface.co` | mirror used for the one-time model download |
@@ -321,11 +323,11 @@ the CLI surface would need an edit here.
 Re-run the install with a newer version, or press 更新 in settings:
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.2
+dsh plugin --profile web add dsh-semble@3.2.3
 ```
 
 Source installs re-run with the new ref, e.g.
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.2`.
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.3`.
 
 ## Compatibility
 
@@ -405,6 +407,11 @@ changes.
 message and remember the searched repository; aligns docs and the bundled skill with upstream
 `semble` 0.8.0 (PR #330 `.git/info/exclude` support). No breaking API changes.
 
+**3.2.2 → 3.2.3**: docs and metadata alignment for upstream `semble` 0.9.0 (still unpinned):
+documents the switch from BM25 to the `minishlab/shimmer` sparse model (`CACHE_FORMAT_VERSION` 3),
+adds `SEMBLE_SPARSE_MODEL_NAME` to the tuning table, and documents `0.9.0` cache rebuild / offline
+recovery in troubleshooting. No runtime code or API changes.
+
 ## Uninstall
 
 **Settings → Plugins → 卸载**, or:
@@ -428,6 +435,7 @@ The cached index and the HuggingFace model stay on disk and are reused after a r
 | `semble_search` / `semble_find_related` never appear | the plugin is not loaded (missing anchor row), or the host has no tool registry | reinstall, restart DSH; type `/semble version` as a self-check |
 | First search takes minutes | one-time model download | wait, or set `HF_ENDPOINT` |
 | Upgrade rebuilds indexes / fails offline after `0.7.4` | upstream `semble` 0.7.4 switched the default model from `potion-code-16M-v2` to `blink-code-16M-int8`, invalidating prior index caches | allow one online download + index rebuild, or set `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` in plugin `env` to reuse the cached model |
+| Upgrade rebuilds indexes / fails offline after `0.9.0` | upstream `semble` 0.9.0 replaced BM25 with `minishlab/shimmer` (`CACHE_FORMAT_VERSION` 3), invalidating prior caches | allow one online download + index rebuild (use `HF_ENDPOINT` if needed), point `SEMBLE_SPARSE_MODEL_NAME` at a local cache, or temporarily pin `semble[mcp]==0.8.0` in `args` |
 | Search fails with "did not finish within …" | index build + model download outran `toolTimeoutMs` | raise `toolTimeoutMs` in the plugin settings, or warm the cache once with a CLI search |
 | Search fails with "The Semble CLI could not be started" | `uvx` is not on the host's PATH | install uv, restart DSH; on Windows with only a `.cmd` shim, set `command` to `uvx.exe` |
 | Search looks stale after a large refactor | the disk index reuses files it believes unchanged | `uvx --from "semble[mcp]" semble clear index`, then search again |

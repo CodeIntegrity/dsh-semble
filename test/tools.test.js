@@ -20,7 +20,7 @@ import {
 } from '../lib/tools.js'
 import { DEFAULT_MAX_CONCURRENT, SEMBLE_UVX_PREFIX } from '../lib/cli.js'
 
-/** One hit exactly as `semble search --format json` reported it on 0.7.0, re-verified against 0.8.0. */
+/** One hit exactly as `semble search --format json` reported it on 0.7.0, re-verified against 0.9.0. */
 const CLI_SHAPE = {
   query: 'register tool definitions',
   results: [

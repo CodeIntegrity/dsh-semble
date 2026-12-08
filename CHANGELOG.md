@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.3 (2026-12-08)
+
+- Track upstream `semble` 0.9.0 (PyPI, 2026-12-05) without pinning it:
+  - Re-verify `search`/`find-related`/`file-types`/`savings`/`clear` CLI flags
+    and `--format json` output shape remain compatible (including PR #340
+    raw UTF-8 JSON output).
+  - Document the switch from BM25 to the `minishlab/shimmer` sparse retrieval
+    model (PR #341, `CACHE_FORMAT_VERSION = 3`) across both READMEs,
+    `cordis.patch.yml`, `docs/upgrade-plan.md`, and `test/tools.test.js`.
+  - Document `SEMBLE_SPARSE_MODEL_NAME` in the tuning tables and add `0.9.0`
+    cache invalidation / offline recovery guidance to troubleshooting.
+
 ## 3.2.2 (2026-12-03)
 
 - Handle upstream `semble` zero-hit JSON payloads (`{"error": "No results found."}`

@@ -70,17 +70,19 @@
 ### 实现原理
 
 Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时叠加两套互补信号：静态 Model2Vec
-嵌入（代码专用模型 `blink-code-16M-int8`）负责语义相似度，BM25 负责标识符与 API 名的词法命中；
-两份结果用 Reciprocal Rank Fusion（RRF）融合，再按代码感知的规则重排——定义了查询符号的分块排在
-只提到它的前面，查询词在分块内以标识符词干出现（`parse config` → `parseConfig` /
-`config_parser`）会被加分，同一文件多个分块命中会提升整个文件，而测试文件、示例与兼容垫片被降权，
-让正式的实现先冒出来。嵌入模型是静态的，查询时没有 transformer 前向计算，所以据同一份上游 benchmark，
-给普通仓库建索引不到一秒、每次查询只需毫秒，全程 CPU。索引首次使用时写入磁盘缓存，之后随文件改动
-增量刷新；`https://` 仓库按需 clone 进同一份缓存。
+嵌入（代码专用模型 `blink-code-16M-int8`）负责语义相似度，学习型稀疏模型 **Shimmer**
+（`minishlab/shimmer`）负责标识符与 API 名的词法命中；两份结果用 Reciprocal Rank Fusion（RRF）
+融合，再按代码感知的规则重排——定义了查询符号的分块排在只提到它的前面，查询词在分块内以标识符
+词干出现（`parse config` → `parseConfig` / `config_parser`）会被加分，同一文件多个分块命中会
+提升整个文件，而测试文件、示例与兼容垫片被降权，让正式的实现先冒出来。两个模型都是静态的，查询时
+没有 transformer 前向计算，所以据同一份上游 benchmark，给普通仓库建索引不到一秒、每次查询只需
+毫秒，全程 CPU。索引首次使用时写入磁盘缓存，之后随文件改动增量刷新；`https://` 仓库按需 clone
+进同一份缓存。
 
 **开始前须知。** 本插件运行时依赖 PATH 上的 `uvx`；首次调用需要联网——它会从 PyPI 安装
-`semble[mcp]`，再从 huggingface.co 下载 `blink-code-16M-int8` 模型，之后索引与查询都在本地完成。
-无法访问 huggingface.co 的内网环境，请先把 `HF_ENDPOINT` 指向可用的镜像站。
+`semble[mcp]`，再从 huggingface.co 下载 `minishlab/blink-code-16M-int8` 与 `minishlab/shimmer`
+模型，之后索引与查询都在本地完成。无法访问 huggingface.co 的内网环境，请先把 `HF_ENDPOINT` 指向
+可用的镜像站。
 
 ## 工具怎么用
 
@@ -109,7 +111,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 dsh-semble
 ```
 
-钉住版本写 `dsh-semble@3.2.2`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
+钉住版本写 `dsh-semble@3.2.3`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
 因为这个 profile 的 `node_modules` 与 lockfile 由 Electron 应用独占。
 
 ### 命令行
@@ -184,6 +186,7 @@ Semble 从**运行它的进程**的环境变量读配置。把覆盖值写在插
 | `SEMBLE_INDEX_WORKERS` | `4` | 首次建索引时切块用的工作进程数；`0` 表示在主进程里做。多核机器可调大，不想让后台检索吃满 CPU 就调小 |
 | `SEMBLE_MCP_IDLE_TIMEOUT` | `0`（永不过期） | MCP server 模式下空闲索引在内存缓存里保留多少秒；CLI 每调用即退出，此变量对它无效 |
 | `SEMBLE_MODEL_NAME` | `minishlab/blink-code-16M-int8` | 换一个 Model2Vec 嵌入模型：本地路径或 Hugging Face 仓库 |
+| `SEMBLE_SPARSE_MODEL_NAME` | `minishlab/shimmer` | 换一个 Shimmer 稀疏检索模型：本地路径或 Hugging Face 仓库 |
 | `SEMBLE_MAX_FILE_BYTES` | `1000000` | 超过这个大小的文件跳过；生成代码也想进索引就调大 |
 | `SEMBLE_CLONE_TIMEOUT` | `60` | clone `https://` 仓库的超时秒数 |
 | `HF_ENDPOINT` | `https://huggingface.co` | 一次性模型下载走的镜像 |
@@ -289,11 +292,11 @@ Semble 本体**不做 vendored 内嵌**。插件只声明如何从 PyPI 拉起�
 用更新的版本重跑安装，或在设置页点「更新」：
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.2
+dsh plugin --profile web add dsh-semble@3.2.3
 ```
 
 源码安装则换 ref 重跑，例如
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.2`。
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.3`。
 
 ## 兼容性
 
@@ -362,6 +365,10 @@ SIGKILL，Windows 仍只杀直系子进程）。skill 与两个工具的说明�
 `{"error": "No related chunks found ..."}`）解析为空结果列表，使工具正确渲染空结果引导文案并记住单仓库；
 同时将文档与内置 skill 对齐到上游 `semble` 0.8.0（PR #330 已支持读取检索根目录 `.git/info/exclude`）。无破坏性 API 变化。
 
+**3.2.2 → 3.2.3**：面向同步上游 `semble` 0.9.0（仍不 pin）的文档与元数据对齐：说明词法信号由
+BM25 切换为 `minishlab/shimmer` 稀疏模型（`CACHE_FORMAT_VERSION = 3`），在调优表补充
+`SEMBLE_SPARSE_MODEL_NAME`，并在常见问题补充 `0.9.0` 索引重建与离线处理方案。无运行时代码或 API 变化。
+
 ## 卸载
 
 **设置 → 插件 → 卸载**，或：
@@ -384,6 +391,7 @@ dsh plugin --profile web remove dsh-semble
 | `semble_search` / `semble_find_related` 一直不出现 | 插件没加载（缺锚点行），或宿主没有工具注册表 | 重装后重启 DSH；输入 `/semble version` 自检 |
 | 首次检索卡几分钟 | 模型一次性下载 | 等待，或设 `HF_ENDPOINT` |
 | 升级到 `0.7.4` 后重新建索引 / 离线失败 | 上游 `semble` 0.7.4 将默认模型从 `potion-code-16M-v2` 切为 `blink-code-16M-int8`，旧索引缓存失配 | 联网完成一次新模型下载与索引重建；若处于离线环境且只缓存过旧模型，在插件 `env` 里设 `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` |
+| 升级到 `0.9.0` 后重新建索引 / 离线失败 | 上游 `semble` 0.9.0 用 `minishlab/shimmer` 替换 BM25（`CACHE_FORMAT_VERSION` 升至 `3`），旧缓存失配 | 联网完成一次模型下载与索引重建（可配 `HF_ENDPOINT`），或将 `SEMBLE_SPARSE_MODEL_NAME` 指到本地缓存，或在 `args` 临时钉住 `semble[mcp]==0.8.0` |
 | 检索报「did not finish within …」超时 | 建索引 + 下载模型超过了 `toolTimeoutMs` | 调大插件设置里的 `toolTimeoutMs`，或先用 CLI 检索热身 |
 | 检索报「The Semble CLI could not be started」 | 宿主 PATH 上没有 `uvx` | 装 uv，重启 DSH；Windows 上只有 `.cmd` 包装时把 `command` 改成 `uvx.exe` |
 | 大改之后检索结果偏旧 | 磁盘索引复用了「自认为没变」的文件 | `uvx --from "semble[mcp]" semble clear index` 后再检索 |

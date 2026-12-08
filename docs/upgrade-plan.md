@@ -100,5 +100,11 @@ CI 已跑三平台，但测试里的子进程是 `process.execPath` 替身，`uv
   已合入（支持读取检索根目录 `.git/info/exclude`），PR #335 将 `model2vec` 升至 `0.11.0`（Rust
   后端 `model2vec-rs` 加速索引与查询）。同时修复本包 `parseSearchPayload` 未识别上游零命中载荷
   （`{"error": "No results found."}` / `{"error": "No related chunks found ..."}`）的问题。
+- 上游复核（2026-12-08）：`semble` 0.9.0（2026-12-05），`search`/`find-related`/`file-types`/`savings`/
+  `clear` CLI 标志与 `--format json` 结构保持兼容，运行时代码无需改动。PR #341 将自研 BM25 替换为
+  `minishlab/shimmer` 稀疏模型（`model2vec[sparse]>=0.12.1,<0.13.0`），`CACHE_FORMAT_VERSION` 由 `2`
+  升至 `3` 并新增 `SEMBLE_SPARSE_MODEL_NAME`；PR #340 在 UTF stdout 下直接输出原始 Unicode，与本包
+  `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` 及字节截断保护完全兼容。已同步 README、
+  `cordis.patch.yml` 与 `test/tools.test.js` 基线注释。
 - 发布：`npm version minor` → `git push origin main --follow-tags`；`publish.yml` 校验 tag 与
   `package.json` 一致、测试、幂等检查、`npm publish --provenance`。
