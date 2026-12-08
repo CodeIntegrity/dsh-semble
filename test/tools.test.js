@@ -13,6 +13,7 @@ import {
   parseToolConfig,
   buildSearchArgs,
   buildFindRelatedArgs,
+  repoRelativePath,
   parseSearchOutput,
   parseSearchPayload,
   renderHits,
@@ -159,6 +160,36 @@ test('buildFindRelatedArgs puts path, line, then repos', () => {
     '--content', 'code',
     '--format', 'json',
   ])
+})
+
+test('buildFindRelatedArgs rewrites an absolute search hit into a repo-relative path', () => {
+  // Regression: `semble search` reports `/repo/lib/index.js` while the index is
+  // keyed by `lib/index.js`, so passing the hit through verbatim made
+  // `find-related` fail with "No chunk found at /repo/lib/index.js:63".
+  const argv = buildFindRelatedArgs({ path: '/work/repo/lib/index.js', line: 63, repos: ['/work/repo'] })
+  assert.deepEqual(argv.slice(0, 3), ['find-related', 'lib/index.js', '63'])
+  assert.equal(argv[3], '/work/repo')
+})
+
+test('repoRelativePath leaves relative, foreign and git-URL paths untouched', () => {
+  assert.equal(repoRelativePath('lib/index.js', ['/work/repo']), 'lib/index.js')
+  assert.equal(repoRelativePath('/elsewhere/index.js', ['/work/repo']), '/elsewhere/index.js')
+  assert.equal(repoRelativePath('/work/repo/lib/a.js', ['https://github.com/o/r']), '/work/repo/lib/a.js')
+  assert.equal(repoRelativePath('', ['/work/repo']), '')
+})
+
+test('repoRelativePath does not let a repo claim a sibling with a shared prefix', () => {
+  assert.equal(repoRelativePath('/work/foobar/a.js', ['/work/foo']), '/work/foobar/a.js')
+  assert.equal(repoRelativePath('/work/foo/a.js', ['/work/foo']), 'a.js')
+})
+
+test('repoRelativePath prefers the longest matching repo and tolerates Windows paths', () => {
+  assert.equal(
+    repoRelativePath('/work/repo/lib/a.js', ['/work', '/work/repo']),
+    'lib/a.js',
+  )
+  assert.equal(repoRelativePath('D:\\work\\repo\\src\\a.py', ['D:\\work\\repo']), 'src/a.py')
+  assert.equal(repoRelativePath('/work/repo/lib/a.js', ['/work/repo/']), 'lib/a.js')
 })
 
 test('parseSearchOutput accepts the observed CLI shape', () => {
