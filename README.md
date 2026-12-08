@@ -95,7 +95,8 @@ network cannot reach huggingface.co, point `HF_ENDPOINT` at a mirror.
 ## Using the tools
 
 - `query` / `path` + `line` — a behaviour sentence for `semble_search`; a known `file:line` for
-  `semble_find_related` (line is 1-indexed, path exactly as a search result showed it).
+  `semble_find_related` (line is 1-indexed, path as a search result showed it — an absolute path is
+  rewritten to the repo-relative form the CLI needs).
 - `repo` — **required on the first call** unless `defaultRepo` is set. Absolute path of the
   repository, or an `https://` git URL. A list searches several repositories at once. After any
   call naming a **single** repository, later calls may omit `repo` and reuse it automatically; a
