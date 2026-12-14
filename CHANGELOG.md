@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.3.0 (2026-12-14)
+
+- Pin the upstream release instead of floating. `cordis.patch.yml` and
+  `SEMBLE_UVX_PREFIX` now ship `semble[mcp]==0.9.0`, and a consistency test
+  fails if the row, the constant, or the two READMEs disagree; bumping upstream
+  is a deliberate `SEMBLE_UPSTREAM_VERSION` edit. This closes the medium-risk
+  finding from the dsh.so dynamic audit: a floating spec executed whatever
+  PyPI served next, with host privileges and no change to this package.
+- Stop handing the child the whole host environment. `childEnvironment()`
+  forwards an allow-list — `PATH`/`PATHEXT`/`SystemRoot`, temp and home
+  directories, proxy and TLS-bundle variables, locale, the `HF_*` model-cache
+  and token variables, plus the `UV_*` and `SEMBLE_*` families — and then layers
+  the plugin's `env` setting on top. Host credentials that happen to sit in
+  `process.env` are no longer readable by the third-party CLI.
+- Document the pin and the allow-list in both READMEs, the locale descriptions,
+  `cordis.patch.yml`, and the upgrade notes; the settings table now starts from
+  `semble[mcp]==0.9.0` instead of `semble[mcp]`.
+
 ## 3.2.3 (2026-12-08)
 
 - Track upstream `semble` 0.9.0 (PyPI, 2026-12-05) without pinning it:

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { SEMBLE_UVX_PREFIX } from '../lib/cli.js'
+import { SEMBLE_UPSTREAM_VERSION, SEMBLE_UVX_PREFIX } from '../lib/cli.js'
 import { createSembleTools, DEFAULT_TOOL_TIMEOUT_MS, parseToolConfig } from '../lib/tools.js'
 import sembleBundle, { Config } from '../lib/index.js'
 
@@ -56,6 +56,20 @@ describe('cordis.patch.yml ↔ lib', () => {
     assert.doesNotMatch(patch, /^\s+env:/m)
     assert.doesNotMatch(patch, /^\s+cwd:/m)
     assert.match(patch, /HF_ENDPOINT/)
+  })
+
+  it('pins one upstream release and names that pin in both READMEs', () => {
+    assert.equal(SEMBLE_UVX_PREFIX[1], `semble[mcp]==${SEMBLE_UPSTREAM_VERSION}`)
+    assert.ok(
+      patch.includes(`'${SEMBLE_UVX_PREFIX[1]}'`),
+      'cordis.patch.yml must ship the same pinned spec as lib/cli.js',
+    )
+    assert.ok(readme.includes(SEMBLE_UPSTREAM_VERSION), 'README.md must name the pinned release')
+    assert.ok(readmeZh.includes(SEMBLE_UPSTREAM_VERSION), 'README.zh-CN.md must name the pinned release')
+  })
+
+  it('never forwards the whole host environment to the child', () => {
+    assert.doesNotMatch(cliSource, /\.\.\.process\.env/, 'the launcher spreads process.env into the child')
   })
 
   it('carries the skills inject on the default export itself', () => {

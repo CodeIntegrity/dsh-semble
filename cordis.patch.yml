@@ -4,9 +4,10 @@
 # loads this package itself, and the plugin registers its two native tools
 # (semble_search / semble_find_related) directly into the host tool registry.
 # No semble source code is vendored here: every call shells out to
-# `uvx --from "semble[mcp]" semble`, so `uvx` resolves and installs the package
-# from PyPI and upstream releases (bugfixes, new CLI flags) are picked up on
-# the next call.
+# `uvx --from "semble[mcp]==0.9.0" semble`, so `uvx` resolves and installs that
+# exact upstream release from PyPI. The spec is pinned on purpose: the CLI runs
+# with the host user's privileges, so the release that executes must be the one
+# this package was tested against, not whatever PyPI serves next.
 #
 # The row's `config` is passed to the plugin (apply(ctx, config)) and becomes
 # the launcher settings for the tools: `command`/`args` launch the CLI,
@@ -22,9 +23,11 @@
 # adapt — repository paths, proxies, mirrors — belongs in the plugin settings,
 # not in the shipped default.
 #
-# Version policy: floating spec `semble[mcp]` follows the latest release.
-# To pin a specific version for stability, edit this row in the DSH plugin
-# settings and change the spec to `semble[mcp]==X.Y.Z`.
+# Version policy: the shipped spec pins one release (`==0.9.0`, the
+# `SEMBLE_UPSTREAM_VERSION` constant in lib/cli.js, asserted by
+# test/consistency.test.js). To move to a newer release, edit the spec in the
+# DSH plugin settings to `semble[mcp]==X.Y.Z`; dropping the `==X.Y.Z` part
+# floats again, which re-opens the unpinned-upstream risk.
 - insert:
     # The only loader row. DSH's plugin inventory (and the Plugin Hub) decide
     # "loaded" by matching loader entry names against the installed package
@@ -36,7 +39,7 @@
         command: uvx
         args:
           - --from
-          - 'semble[mcp]'
+          - 'semble[mcp]==0.9.0'
           - semble
         # The first search in a repository also builds that repository's index:
         # chunking runs locally and the embedding model is downloaded once from

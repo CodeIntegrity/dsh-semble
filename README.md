@@ -88,7 +88,7 @@ on first use and refreshed incrementally as files change; `https://` repositorie
 demand into the same cache.
 
 **Before first use.** The plugin runs on `uvx`, which must be on PATH, and the first call is
-online: it installs `semble[mcp]` from PyPI and downloads `minishlab/blink-code-16M-int8` and
+online: it installs the pinned `semble[mcp]==0.9.0` from PyPI and downloads `minishlab/blink-code-16M-int8` and
 `minishlab/shimmer` from huggingface.co. Indexing and queries run locally once that is done; if your
 network cannot reach huggingface.co, point `HF_ENDPOINT` at a mirror.
 
@@ -122,7 +122,7 @@ for exactly-relevant code — treat them as a relative ordering, not an absolute
 dsh-semble
 ```
 
-Pin a version with `dsh-semble@3.2.3`. The settings page is the only supported route for the
+Pin a version with `dsh-semble@3.3.0`. The settings page is the only supported route for the
 `desktop` profile — the CLI refuses it because the Electron app owns that profile's `node_modules`
 and lockfile.
 
@@ -158,7 +158,7 @@ without reinstalling.
 
 ### Prerequisites
 
-[uv](https://docs.astral.sh/uv/) must be on PATH — `uvx` launches Semble from PyPI. Node.js
+[uv](https://docs.astral.sh/uv/) must be on PATH — `uvx` launches the pinned Semble release from PyPI. Node.js
 `>=24.9` is required by the host (see [Compatibility](#compatibility)).
 
 ```powershell
@@ -180,7 +180,7 @@ every call):
 
 | Field | Default | Why change it |
 | --- | --- | --- |
-| `command` / `args` | `uvx` / `--from 'semble[mcp]' semble` | point `command` at `uvx.exe` if only a `.cmd` shim is installed; use `semble[mcp]==X.Y.Z` in `args` to pin a release. Both tools **and** `/semble` use these values. To search docs/config, pass `content: ["all"]` or set `defaultContent` — do not append CLI flags to `args` |
+| `command` / `args` | `uvx` / `--from 'semble[mcp]==0.9.0' semble` | point `command` at `uvx.exe` if only a `.cmd` shim is installed; the shipped spec pins `0.9.0` — change it to `semble[mcp]==X.Y.Z` to move to another release, or drop the pin to float (not recommended, see *How it is wired*). Both tools **and** `/semble` use these values. To search docs/config, pass `content: ["all"]` or set `defaultContent` — do not append CLI flags to `args` |
 | `toolTimeoutMs` | `300000` | call ceiling for both tools and `/semble`; lower it to fail faster |
 | `defaultContent` | `[code]` | content types used when a tool call omits `content`, e.g. `[all]` or `[code, docs]` |
 | `maxConcurrent` | `2` | cap on simultaneous CLI children; raise only when the machine can afford parallel index builds |
@@ -261,12 +261,12 @@ in its CLI. The bundle registers `/semble` for them:
 | `/semble clear all` | all of the above |
 
 All of them run in the host process: nothing is sent to the model, no approval prompt appears, and the output
-is the CLI's own (colour disabled). The same `uvx --from "semble[mcp]" semble` installation is used, so
+is the CLI's own (colour disabled). The same `uvx --from "semble[mcp]==0.9.0" semble` installation is used, so
 `/semble` works exactly where the search tools work.
 
 `savings` reads the cache Semble wrote, so it only counts searches made against the same
 `SEMBLE_CACHE_LOCATION`. Clearing can also be done from a terminal:
-`uvx --from "semble[mcp]" semble clear index`.
+`uvx --from "semble[mcp]==0.9.0" semble clear index`.
 
 `clear` always names its target: a bare `/semble clear`, or a misspelled one, only prints the usage and
 deletes nothing. Clearing is safe — indexes rebuild on the next search — but not free: the first search
@@ -314,27 +314,31 @@ name. DSH decides "loaded" by matching loader entry names against the installed 
 row doubles as the plugin's entry point, and its `config` is read by the plugin to become the tools'
 launcher settings (`command` / `args` / `toolTimeoutMs` / `env`).
 
-Semble itself is **not vendored**. The plugin declares how to launch it from PyPI with a floating
-spec, so upstream bugfixes and new CLI flags arrive on the next call; only a breaking change to
-the CLI surface would need an edit here.
+Semble itself is **not vendored**. The plugin declares how to launch it from PyPI with a pinned
+spec (`semble[mcp]==0.9.0`), so the release that runs on the host is the one this package was
+tested against rather than whatever PyPI serves next. Moving to a newer upstream release is a
+deliberate edit: `SEMBLE_UPSTREAM_VERSION` in `lib/cli.js` and the matching `args` row in
+`cordis.patch.yml` (a test keeps the two equal). The child process also gets an allow-listed
+environment — `PATH`, proxies, temp/home, `UV_*`, `SEMBLE_*`, and the `HF_*` cache/token
+variables — never the operator's whole `process.env`; anything else belongs in the `env` setting.
 
 ## Update
 
 Re-run the install with a newer version, or press 更新 in settings:
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.3
+dsh plugin --profile web add dsh-semble@3.3.0
 ```
 
 Source installs re-run with the new ref, e.g.
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.3`.
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.3.0`.
 
 ## Compatibility
 
 The package follows semver. The public surface, which 3.x keeps stable:
 
 - the two native tools `semble_search` and `semble_find_related` (their behavior tracks the
-  PyPI `semble` release uvx resolves — the plugin pins nothing, see *How it is wired*);
+  pinned PyPI `semble` 0.9.0 release — see *How it is wired*);
 - the plugin entry: the default export and the named `apply` from `dsh-semble`, receiving
   `(ctx, config)` — `config` is the loader row's `config`, coerced by the plugin; the context
   carries `skills` and optionally `inject`/`tools`/`commands`;
@@ -412,6 +416,11 @@ documents the switch from BM25 to the `minishlab/shimmer` sparse model (`CACHE_F
 adds `SEMBLE_SPARSE_MODEL_NAME` to the tuning table, and documents `0.9.0` cache rebuild / offline
 recovery in troubleshooting. No runtime code or API changes.
 
+**3.2.3 → 3.3.0**: pins the upstream release and narrows the child environment. The shipped launcher
+is now `semble[mcp]==0.9.0` (`SEMBLE_UPSTREAM_VERSION`) instead of a floating spec, and
+`childEnvironment()` forwards an allow-list of host variables instead of spreading `process.env`.
+Both tools, `/semble` and the skill are unchanged; `args` in the settings still overrides the spec.
+
 ## Uninstall
 
 **Settings → Plugins → 卸载**, or:
@@ -435,10 +444,10 @@ The cached index and the HuggingFace model stay on disk and are reused after a r
 | `semble_search` / `semble_find_related` never appear | the plugin is not loaded (missing anchor row), or the host has no tool registry | reinstall, restart DSH; type `/semble version` as a self-check |
 | First search takes minutes | one-time model download | wait, or set `HF_ENDPOINT` |
 | Upgrade rebuilds indexes / fails offline after `0.7.4` | upstream `semble` 0.7.4 switched the default model from `potion-code-16M-v2` to `blink-code-16M-int8`, invalidating prior index caches | allow one online download + index rebuild, or set `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` in plugin `env` to reuse the cached model |
-| Upgrade rebuilds indexes / fails offline after `0.9.0` | upstream `semble` 0.9.0 replaced BM25 with `minishlab/shimmer` (`CACHE_FORMAT_VERSION` 3), invalidating prior caches | allow one online download + index rebuild (use `HF_ENDPOINT` if needed), point `SEMBLE_SPARSE_MODEL_NAME` at a local cache, or temporarily pin `semble[mcp]==0.8.0` in `args` |
+| Upgrade rebuilds indexes / fails offline after `0.9.0` | upstream `semble` 0.9.0 replaced BM25 with `minishlab/shimmer` (`CACHE_FORMAT_VERSION` 3), invalidating prior caches | allow one online download + index rebuild (use `HF_ENDPOINT` if needed), point `SEMBLE_SPARSE_MODEL_NAME` at a local cache, or set `args` to `semble[mcp]==0.8.0` to stay on the previous release |
 | Search fails with "did not finish within …" | index build + model download outran `toolTimeoutMs` | raise `toolTimeoutMs` in the plugin settings, or warm the cache once with a CLI search |
 | Search fails with "The Semble CLI could not be started" | `uvx` is not on the host's PATH | install uv, restart DSH; on Windows with only a `.cmd` shim, set `command` to `uvx.exe` |
-| Search looks stale after a large refactor | the disk index reuses files it believes unchanged | `uvx --from "semble[mcp]" semble clear index`, then search again |
+| Search looks stale after a large refactor | the disk index reuses files it believes unchanged | `uvx --from "semble[mcp]==0.9.0" semble clear index`, then search again |
 | `/semble` answers "Could not start the Semble CLI" | `uvx` is not on the host's PATH, or `command` is misconfigured | install uv, restart DSH; on Windows with only a `.cmd` shim, set `command` to `uvx.exe` |
 | `savings` counts fewer calls than you made | `SEMBLE_CACHE_LOCATION` differs between the CLI you ran by hand and the plugin runner | set `SEMBLE_CACHE_LOCATION` in the plugin `env` so tools and `/semble` agree |
 | `ERR_PNPM_GIT_RESOLVE_FAILED` | no network route to github.com | use a tarball URL or a mirror |

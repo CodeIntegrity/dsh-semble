@@ -17,6 +17,7 @@
 - **平台敏感路径**：临时文件捕获（pipe 会被沙箱 EPERM，见 `lib/cli.js` 头注释）、进程树终止、
   UTF-8 字节截断边界。
 - **版本策略**：浮动 spec `semble[mcp]`，跟随 PyPI 最新版；pin 方法写在 `cordis.patch.yml` 注释里。
+  （3.3.0 起改为默认钉住 `semble[mcp]==0.9.0`，见 `SEMBLE_UPSTREAM_VERSION`；本节保留为当时的决策记录。）
 
 ## 二、2.2.0 审计问题处置
 

@@ -6,13 +6,16 @@ import { describe, it } from 'node:test'
 
 import {
   CAPTURE_LIMIT_BYTES,
+  childEnvironment,
   DEFAULT_MAX_CONCURRENT,
   parseSembleArgs,
   runSemble,
+  SEMBLE_UPSTREAM_VERSION,
+  SEMBLE_UVX_PREFIX,
   SEMBLE_USAGE,
 } from '../lib/cli.js'
 
-/** `node -e <script>` is a portable stand-in for `uvx --from semble[mcp] semble`. */
+/** `node -e <script>` is a portable stand-in for the pinned uvx invocation. */
 const NODE_PREFIX = ['-e']
 
 describe('parseSembleArgs', () => {
@@ -155,6 +158,76 @@ describe('runSemble', () => {
       env: { DSH_SEMBLE_PROBE: '42' },
     })
     assert.equal(result.stdout.trim(), '42 1 1 utf-8')
+  })
+
+  it('withholds host variables that are not on the allow-list', async () => {
+    // The child is third-party code: a host credential that happens to be in
+    // process.env must not be readable by it, while the variables uv and the
+    // model download actually need must survive.
+    const script = [
+      'console.log(JSON.stringify({',
+      '  secret: process.env.DSH_SEMBLE_SECRET ?? null,',
+      '  proxy: process.env.HTTPS_PROXY ?? null,',
+      '  semble: process.env.SEMBLE_MODEL_NAME ?? null,',
+      '  uv: process.env.UV_CACHE_DIR ?? null,',
+      '  path: process.env.PATH ?? process.env.Path ?? null,',
+      '}))',
+    ].join(' ')
+    const names = ['DSH_SEMBLE_SECRET', 'HTTPS_PROXY', 'SEMBLE_MODEL_NAME', 'UV_CACHE_DIR']
+    /** @type {Record<string, string | undefined>} */
+    const saved = {}
+    for (const name of names) saved[name] = process.env[name]
+    process.env.DSH_SEMBLE_SECRET = 'host-only'
+    process.env.HTTPS_PROXY = 'http://proxy.internal:8080'
+    process.env.SEMBLE_MODEL_NAME = 'local-model'
+    process.env.UV_CACHE_DIR = '/tmp/uv-cache'
+
+    try {
+      const result = await runSemble([script], { command: process.execPath, prefix: NODE_PREFIX })
+      assert.equal(result.code, 0)
+      const seen = JSON.parse(result.stdout)
+      assert.equal(seen.secret, null, 'a non-allow-listed host variable reached the child')
+      assert.equal(seen.proxy, 'http://proxy.internal:8080', 'proxy variables must pass through')
+      assert.equal(seen.semble, 'local-model', 'SEMBLE_* must pass through')
+      assert.equal(seen.uv, '/tmp/uv-cache', 'UV_* must pass through')
+      assert.ok(typeof seen.path === 'string' && seen.path.length > 0, 'PATH must reach the child')
+    } finally {
+      for (const name of names) {
+        if (saved[name] === undefined) delete process.env[name]
+        else process.env[name] = saved[name]
+      }
+    }
+  })
+
+  it('keeps the runner-owned variables above a configured override', async () => {
+    const script = 'console.log(process.env.NO_COLOR, process.env.PYTHONUTF8)'
+    const result = await runSemble([script], {
+      command: process.execPath,
+      prefix: NODE_PREFIX,
+      env: { NO_COLOR: '0', PYTHONUTF8: '0' },
+    })
+    assert.equal(result.stdout.trim(), '1 1')
+  })
+
+  it('pins the upstream release in the shipped uvx prefix', () => {
+    assert.match(SEMBLE_UPSTREAM_VERSION, /^\d+\.\d+\.\d+$/)
+    assert.deepEqual(SEMBLE_UVX_PREFIX, ['--from', `semble[mcp]==${SEMBLE_UPSTREAM_VERSION}`, 'semble'])
+  })
+
+  it('builds the child environment from an allow-list, not the whole host env', () => {
+    const env = childEnvironment({ EXTRA: 'x' }, {
+      PATH: '/usr/bin',
+      HF_ENDPOINT: 'https://hf-mirror.com',
+      GITHUB_TOKEN: 'secret',
+      Path: 'C:\\Windows',
+    })
+    assert.equal(env.PATH, '/usr/bin')
+    assert.equal(env.HF_ENDPOINT, 'https://hf-mirror.com')
+    assert.equal(env.Path, 'C:\\Windows')
+    assert.equal(env.EXTRA, 'x')
+    assert.equal(env.GITHUB_TOKEN, undefined)
+    assert.equal(env.NO_COLOR, '1')
+    assert.equal(env.PYTHONUTF8, '1')
   })
 
   it('bounds concurrent invocations to DEFAULT_MAX_CONCURRENT', async () => {

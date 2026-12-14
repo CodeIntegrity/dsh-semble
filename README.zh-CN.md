@@ -80,7 +80,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 进同一份缓存。
 
 **开始前须知。** 本插件运行时依赖 PATH 上的 `uvx`；首次调用需要联网——它会从 PyPI 安装
-`semble[mcp]`，再从 huggingface.co 下载 `minishlab/blink-code-16M-int8` 与 `minishlab/shimmer`
+固定版本 `semble[mcp]==0.9.0`，再从 huggingface.co 下载 `minishlab/blink-code-16M-int8` 与 `minishlab/shimmer`
 模型，之后索引与查询都在本地完成。无法访问 huggingface.co 的内网环境，请先把 `HF_ENDPOINT` 指向
 可用的镜像站。
 
@@ -111,7 +111,7 @@ Semble 先用 tree-sitter 把每个文件切成代码感知的分块，检索时
 dsh-semble
 ```
 
-钉住版本写 `dsh-semble@3.2.3`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
+钉住版本写 `dsh-semble@3.3.0`。`desktop` profile 只支持从设置页安装——CLI 会拒绝，
 因为这个 profile 的 `node_modules` 与 lockfile 由 Electron 应用独占。
 
 ### 命令行
@@ -145,7 +145,7 @@ dsh plugin --profile web add link:D:\path\to\dsh-semble  # Windows
 
 ### 前置条件
 
-PATH 上要有 [uv](https://docs.astral.sh/uv/)——`uvx` 负责从 PyPI 拉起 Semble。宿主要求 Node.js
+PATH 上要有 [uv](https://docs.astral.sh/uv/)——`uvx` 负责从 PyPI 拉起固定版本的 Semble。宿主要求 Node.js
 `>=24.9`（见[兼容性](#兼容性)）。
 
 ```powershell
@@ -166,7 +166,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh  # macOS / Linux
 
 | 字段 | 默认值 | 什么时候改 |
 | --- | --- | --- |
-| `command` / `args` | `uvx` / `--from 'semble[mcp]' semble` | 只装了 `.cmd` 包装时把 `command` 指向 `uvx.exe`；在 `args` 里写 `semble[mcp]==X.Y.Z` 可钉版本。**工具和 `/semble` 共用这组启动参数。** 要检索文档/配置请传 `content: ["all"]` 或设 `defaultContent`，不要往 `args` 追加 CLI 参数 |
+| `command` / `args` | `uvx` / `--from 'semble[mcp]==0.9.0' semble` | 只装了 `.cmd` 包装时把 `command` 指向 `uvx.exe`；默认已钉住 `0.9.0`，要换版本改成 `semble[mcp]==X.Y.Z`，去掉 `==` 就恢复浮动（不推荐，见「bundle 装配」）。**工具和 `/semble` 共用这组启动参数。** 要检索文档/配置请传 `content: ["all"]` 或设 `defaultContent`，不要往 `args` 追加 CLI 参数 |
 | `toolTimeoutMs` | `300000` | 工具和 `/semble` 共用的调用上限；想更快失败就调小 |
 | `defaultContent` | `[code]` | 工具省略 `content` 时使用的类型，例如 `[all]` 或 `[code, docs]` |
 | `maxConcurrent` | `2` | 同时运行的 CLI 子进程上限；机器扛得住并行建索引时才调大 |
@@ -239,10 +239,10 @@ git 地址同理，首次会 clone 进缓存。每个仓库各有一份索引；
 | `/semble clear all` | 以上全部 |
 
 所有命令都在宿主进程里跑：不进模型、不弹审批，输出就是 CLI 原文（已关闭颜色）。用的是同一份
-`uvx --from "semble[mcp]" semble` 安装，所以检索工具能用的地方它就能用。
+`uvx --from "semble[mcp]==0.9.0" semble` 安装，所以检索工具能用的地方它就能用。
 
 `savings` 读的是 Semble 写的缓存，因此只统计同一个 `SEMBLE_CACHE_LOCATION` 下的检索。清缓存也可
-回终端执行：`uvx --from "semble[mcp]" semble clear index`。
+回终端执行：`uvx --from "semble[mcp]==0.9.0" semble clear index`。
 
 `clear` 必须显式带目标词：只敲 `/semble clear` 或目标拼错时只显示用法，不会删任何东西。清索引是
 安全的（下次检索自动重建），但不清费——`clear index` / `clear all` 之后的第一次检索要从头建索引。
@@ -284,26 +284,30 @@ bundle 只插入一行 loader：`semble-anchor` —— 以本包名加载的本�
 条目名和已安装包名做匹配，这一行同时就是插件的加载入口：它的 `config` 由插件读取，成为两个工具的
 启动器设置（`command` / `args` / `toolTimeoutMs` / `env`）。
 
-Semble 本体**不做 vendored 内嵌**。插件只声明如何从 PyPI 拉起它，且用浮动版本号，所以上游的 bugfix
-与新 CLI 旗标在下次调用时生效；只有 CLI 表面发生破坏性变更时才需要改这里。
+Semble 本体**不做 vendored 内嵌**。插件只声明如何从 PyPI 拉起它，并钉住一个版本
+（`semble[mcp]==0.9.0`）：在宿主上执行的必须是本包测过的那个发行版，而不是 PyPI 下次给出的最新版。
+升级上游是有意为之的改动——同时改 `lib/cli.js` 的 `SEMBLE_UPSTREAM_VERSION` 与
+`cordis.patch.yml` 里对应的 `args`（有测试保证两者一致）。子进程拿到的也是白名单环境：
+`PATH`、代理、临时目录与家目录、`UV_*`、`SEMBLE_*`，以及 `HF_*` 缓存/令牌变量——绝不透传整个
+`process.env`；其他变量请写进 `env` 设置。
 
 ## 更新
 
 用更新的版本重跑安装，或在设置页点「更新」：
 
 ```sh
-dsh plugin --profile web add dsh-semble@3.2.3
+dsh plugin --profile web add dsh-semble@3.3.0
 ```
 
 源码安装则换 ref 重跑，例如
-`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.2.3`。
+`dsh plugin --profile web add github:CodeIntegrity/dsh-semble#v3.3.0`。
 
 ## 兼容性
 
 本包遵循 semver。3.x 保持稳定的公开表面：
 
-- 两个原生工具 `semble_search` 与 `semble_find_related`（其行为跟随 uvx 解析到的
-  PyPI `semble` 版本——插件不做 pin，见「bundle 装配」）；
+- 两个原生工具 `semble_search` 与 `semble_find_related`（其行为跟随已钉住的
+  PyPI `semble` 0.9.0，见「bundle 装配」）；
 - 插件入口：`dsh-semble` 的 default export 与具名 `apply`，接收 `(ctx, config)`——`config` 是
   loader 行的 `config`，插件自行兜默认值；上下文带 `skills`、可选 `inject`/`tools`/`commands`；
 - `/semble` 的子命令白名单（`savings`、`file-types`、`version`、`clear`）与返回结构
@@ -369,6 +373,10 @@ SIGKILL，Windows 仍只杀直系子进程）。skill 与两个工具的说明�
 BM25 切换为 `minishlab/shimmer` 稀疏模型（`CACHE_FORMAT_VERSION = 3`），在调优表补充
 `SEMBLE_SPARSE_MODEL_NAME`，并在常见问题补充 `0.9.0` 索引重建与离线处理方案。无运行时代码或 API 变化。
 
+**3.2.3 → 3.3.0**：钉住上游版本并收窄子进程环境。启动器从浮动 spec 改为
+`semble[mcp]==0.9.0`（`SEMBLE_UPSTREAM_VERSION`），同时 `childEnvironment()` 只透传白名单变量，
+不再展开 `process.env`。两个工具、`/semble` 与 skill 均不变；设置里的 `args` 仍可覆盖该 spec。
+
 ## 卸载
 
 **设置 → 插件 → 卸载**，或：
@@ -391,10 +399,10 @@ dsh plugin --profile web remove dsh-semble
 | `semble_search` / `semble_find_related` 一直不出现 | 插件没加载（缺锚点行），或宿主没有工具注册表 | 重装后重启 DSH；输入 `/semble version` 自检 |
 | 首次检索卡几分钟 | 模型一次性下载 | 等待，或设 `HF_ENDPOINT` |
 | 升级到 `0.7.4` 后重新建索引 / 离线失败 | 上游 `semble` 0.7.4 将默认模型从 `potion-code-16M-v2` 切为 `blink-code-16M-int8`，旧索引缓存失配 | 联网完成一次新模型下载与索引重建；若处于离线环境且只缓存过旧模型，在插件 `env` 里设 `SEMBLE_MODEL_NAME=minishlab/potion-code-16M-v2` |
-| 升级到 `0.9.0` 后重新建索引 / 离线失败 | 上游 `semble` 0.9.0 用 `minishlab/shimmer` 替换 BM25（`CACHE_FORMAT_VERSION` 升至 `3`），旧缓存失配 | 联网完成一次模型下载与索引重建（可配 `HF_ENDPOINT`），或将 `SEMBLE_SPARSE_MODEL_NAME` 指到本地缓存，或在 `args` 临时钉住 `semble[mcp]==0.8.0` |
+| 升级到 `0.9.0` 后重新建索引 / 离线失败 | 上游 `semble` 0.9.0 用 `minishlab/shimmer` 替换 BM25（`CACHE_FORMAT_VERSION` 升至 `3`），旧缓存失配 | 联网完成一次模型下载与索引重建（可配 `HF_ENDPOINT`），或将 `SEMBLE_SPARSE_MODEL_NAME` 指到本地缓存，或把 `args` 改成 `semble[mcp]==0.8.0` 留在旧版本 |
 | 检索报「did not finish within …」超时 | 建索引 + 下载模型超过了 `toolTimeoutMs` | 调大插件设置里的 `toolTimeoutMs`，或先用 CLI 检索热身 |
 | 检索报「The Semble CLI could not be started」 | 宿主 PATH 上没有 `uvx` | 装 uv，重启 DSH；Windows 上只有 `.cmd` 包装时把 `command` 改成 `uvx.exe` |
-| 大改之后检索结果偏旧 | 磁盘索引复用了「自认为没变」的文件 | `uvx --from "semble[mcp]" semble clear index` 后再检索 |
+| 大改之后检索结果偏旧 | 磁盘索引复用了「自认为没变」的文件 | `uvx --from "semble[mcp]==0.9.0" semble clear index` 后再检索 |
 | `/semble` 答「Could not start the Semble CLI」 | 宿主 PATH 上没有 `uvx`，或 `command` 配错 | 装 uv，重启 DSH；只装了 `.cmd` 包装时把 `command` 设为 `uvx.exe` |
 | `savings` 统计的调用次数偏少 | 手动跑的 CLI 与插件 runner 用了不同的 `SEMBLE_CACHE_LOCATION` | 在插件 `env` 里设 `SEMBLE_CACHE_LOCATION`，工具和 `/semble` 就会一致 |
 | 安装时报 `ERR_PNPM_GIT_RESOLVE_FAILED` | 到 github.com 没有网络通路 | 改用 tarball 链接或镜像 |
