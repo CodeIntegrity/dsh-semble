@@ -63,9 +63,9 @@ Controls, all on both tools unless noted:
 1. `semble_search` with a behaviour phrase; pass `repo` on the first call (or rely on `defaultRepo` /
    the remembered single repository), then use the `content` argument rather than guessing grep keywords.
 2. Open the top hit with the `read` tool, using its `start_line` as `offset`, to confirm it is the
-   right code and not a similarity artifact. Pass the returned path through exactly as given — it
-   keeps `\` separators on Windows and is already POSIX on macOS/Linux. Rewriting separators by hand
-   is where these paths break.
+   right code and not a similarity artifact. Pass the returned path through as given — it keeps `\`
+   separators on Windows and is already POSIX on macOS/Linux, and `semble_find_related` accepts the
+   absolute path a search hit reports. Only normalizing separators by hand is unsafe.
 3. `semble_find_related` on that location when you need callers, siblings, or tests.
 4. Only then edit.
 
